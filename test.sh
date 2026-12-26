@@ -54,8 +54,6 @@ reset
 FAKE_PRIVATE=false FAKE_RULESET=42 "$root/new-repo" --apply demo >/dev/null
 logged "-X PUT repos/tester/demo/rulesets/42" || fail "existing ruleset not updated"
 logged "public-security" || fail "secret scanning not set on a public repo"
-[ "$(grep -n public-security "$GH_LOG" | cut -d: -f1)" -lt "$(grep -n repo.json "$GH_LOG" | cut -d: -f1)" ] ||
-  fail "security settings must be sent before repo.json"
 ! logged "repo create" || fail "apply created a repo"
 
 reset

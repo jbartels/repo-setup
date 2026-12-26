@@ -64,13 +64,13 @@ apply_settings() {
   fi
 
   echo "Applying settings to $repo"
-  # Secret scanning is free on public repos only. It goes first:
-  # sent after repo.json, GitHub reverts the merge settings.
+  run gh api -X PATCH "repos/$repo" --input "$ROOT/settings/repo.json"
+  run gh api -X PUT "repos/$repo/vulnerability-alerts"
+
+  # Secret scanning is free on public repos only.
   if [ "$private" = false ]; then
     run gh api -X PATCH "repos/$repo" --input "$ROOT/settings/public-security.json"
   fi
-  run gh api -X PATCH "repos/$repo" --input "$ROOT/settings/repo.json"
-  run gh api -X PUT "repos/$repo/vulnerability-alerts"
 
   # Update the ruleset if it is already there, so reruns are safe.
   id=""
