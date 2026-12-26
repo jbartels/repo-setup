@@ -37,13 +37,21 @@ reset() { : > "$GH_LOG"; }
 cd "$tmp/work"
 
 reset
-"$root/new-repo" --dry-run demo >/dev/null
+"$root/new-repo" --private --dry-run demo >/dev/null
 [ ! -e demo ] || fail "dry run created files"
 ! logged "repo create" || fail "dry run created a repo"
 ! logged "-X " || fail "dry run changed settings"
 
 reset
-"$root/new-repo" demo >/dev/null
+! "$root/new-repo" demo </dev/null >/dev/null 2>&1 || fail "created without a visibility"
+! "$root/new-repo" --public --private demo >/dev/null 2>&1 || fail "accepted both flags"
+! "$root/new-repo" --apply --private demo >/dev/null 2>&1 || fail "apply accepted --private"
+[ ! -e demo ] || fail "refused run created files"
+! logged "repo create" || fail "refused run created a repo"
+! logged "-X " || fail "refused run changed settings"
+
+reset
+"$root/new-repo" --private demo >/dev/null
 logged "repo create tester/demo --private" || fail "repo not created private"
 files="$(git -C "$tmp/remote.git" ls-tree -r --name-only main | tr '\n' ' ')"
 [ "$files" = ".github/ISSUE_TEMPLATE/bug_report.md .github/ISSUE_TEMPLATE/feature_request.md .github/PULL_REQUEST_TEMPLATE.md .github/dependabot.yml .gitignore README.md " ] || fail "pushed files: $files"

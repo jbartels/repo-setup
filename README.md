@@ -21,11 +21,18 @@ New project (it is created inside the current folder, so go to `~/repo/personal`
 new-repo my-project
 ```
 
-Public instead of private:
+It asks whether the repo should be public or private. To skip the question, pass
+`--private` or `--public`:
+
+```bash
+new-repo --private my-project
+```
 
 ```bash
 new-repo --public my-project
 ```
+
+Without a terminal to ask in, one of the two flags is required.
 
 Apply the settings to repos you already have:
 
@@ -39,7 +46,7 @@ Add `--dry-run` to either form to see what it would do without changing anything
 
 | Area | Setting |
 |---|---|
-| Visibility | Private unless `--public` (`--apply` never changes it) |
+| Visibility | `--public` or `--private`, otherwise you are asked (`--apply` never changes it) |
 | Merging | Squash only; PR title and body become the commit message |
 | Branches | Deleted after merge; "Update branch" offered on PRs |
 | Default branch | Changes need a PR; no force pushes or deletion; 0 approvals |
