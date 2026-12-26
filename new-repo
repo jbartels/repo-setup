@@ -5,7 +5,8 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage:
-  new-repo [--public] [--dry-run] <name>    create a repo (private unless --public)
+  new-repo [--public|--private] [--dry-run] <name>
+                                            create a repo (asks if neither is given)
   new-repo --apply [--dry-run] <name>...    apply settings to existing repos
 USAGE
 }
@@ -21,12 +22,15 @@ while [ -L "$src" ]; do
 done
 ROOT="$(cd -P "$(dirname "$src")" && pwd)"
 
-mode=create visibility=private dry=0
+mode=create visibility="" dry=0
 names=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --apply) mode=apply ;;
-    --public) visibility=public ;;
+    --public|--private)
+      [ -z "$visibility" ] || [ "$visibility" = "${1#--}" ] ||
+        die "use only one of --public and --private"
+      visibility="${1#--}" ;;
     --dry-run) dry=1 ;;
     -h|--help) usage; exit 0 ;;
     -*) die "unknown option: $1" ;;
@@ -85,9 +89,20 @@ apply_settings() {
   fi
 }
 
+# No default: making a repo public by accident is hard to take back.
+ask_visibility() {
+  [ -t 0 ] || die "say --public or --private"
+  while true; do
+    read -r -p "Make $OWNER/$1 public or private? " visibility || die "cancelled"
+    case "$visibility" in
+      public|private) return 0 ;;
+      *) echo "Type public or private" >&2 ;;
+    esac
+  done
+}
+
 create_repo() {
   local name="$1" private=true url
-  [ "$visibility" = public ] && private=false
 
   [ ! -e "$name" ] || die "./$name already exists here"
   git config user.name >/dev/null && git config user.email >/dev/null ||
@@ -95,6 +110,9 @@ create_repo() {
   if gh api "repos/$OWNER/$name" >/dev/null 2>&1; then
     die "$OWNER/$name already exists; use --apply"
   fi
+
+  [ -n "$visibility" ] || ask_visibility "$name"
+  [ "$visibility" = public ] && private=false
 
   if [ "$(gh config get git_protocol -h github.com 2>/dev/null)" = ssh ]; then
     url="git@github.com:$OWNER/$name.git"
@@ -122,7 +140,7 @@ if [ "$mode" = create ]; then
   [ ${#names[@]} -eq 1 ] || die "create one repo at a time"
   create_repo "${names[0]}"
 else
-  [ "$visibility" = private ] || die "--public only applies when creating a repo"
+  [ -z "$visibility" ] || die "--$visibility only applies when creating a repo"
   for name in "${names[@]}"; do
     apply_settings "$name" ""
   done
