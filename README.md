@@ -7,15 +7,15 @@ One command to create a personal GitHub repo with the same settings every time.
 Needs `git` and the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
 
 ```bash
-gh repo clone repo-setup ~/code/repo-setup
-~/code/repo-setup/install.sh
+gh repo clone repo-setup ~/repo/personal/repo-setup
+~/repo/personal/repo-setup/install.sh
 ```
 
 This links `new-repo` into `~/.local/bin`, which must be on your `PATH`.
 
 ## Use
 
-New project (run it from the folder that should contain the project):
+New project (it is created inside the current folder, so go to `~/repo/personal` first):
 
 ```bash
 new-repo my-project
