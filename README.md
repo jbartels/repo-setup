@@ -55,6 +55,8 @@ classic branch protection alone.
 
 Branch rules on private repos need GitHub Pro.
 
+GitHub can take up to a minute to show changed settings, so wait before checking them.
+
 ## Day to day
 
 ```bash
