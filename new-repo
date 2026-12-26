@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Create a personal GitHub repo with standard settings, or apply them to an existing one.
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  new-repo [--public] [--dry-run] <name>    create a repo (private unless --public)
+  new-repo --apply [--dry-run] <name>...    apply settings to existing repos
+USAGE
+}
+
+die() { echo "new-repo: $*" >&2; exit 1; }
+
+# Follow symlinks so settings/ and starter/ are found when installed on PATH.
+src="${BASH_SOURCE[0]}"
+while [ -L "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+done
+ROOT="$(cd -P "$(dirname "$src")" && pwd)"
+
+mode=create visibility=private dry=0
+names=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --apply) mode=apply ;;
+    --public) visibility=public ;;
+    --dry-run) dry=1 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) die "unknown option: $1" ;;
+    *) names+=("$1") ;;
+  esac
+  shift
+done
+
+[ ${#names[@]} -gt 0 ] || { usage >&2; exit 1; }
+for name in "${names[@]}"; do
+  [[ "$name" =~ ^[A-Za-z0-9._-]+$ && "$name" != . && "$name" != .. ]] ||
+    die "invalid repo name '$name' (give the name only, without an owner)"
+done
+command -v gh >/dev/null || die "GitHub CLI (gh) is not installed"
+command -v git >/dev/null || die "git is not installed"
+
+# Personal projects only: the owner is always the signed-in account.
+OWNER="$(gh api user --jq .login)" || die "not signed in; run: gh auth login"
+
+run() {
+  if [ "$dry" = 1 ]; then echo "  would run: $*"; else "$@" >/dev/null; fi
+}
+
+apply_settings() {
+  local repo="$OWNER/$1" private archived id
+  private="$2"
+
+  if [ "$mode" = apply ]; then
+    private="$(gh api "repos/$repo" --jq .private)" || die "cannot read $repo"
+    archived="$(gh api "repos/$repo" --jq .archived)"
+    if [ "$archived" = true ]; then
+      echo "Skipping $repo: it is archived"
+      return 0
+    fi
+  fi
+
+  echo "Applying settings to $repo"
+  run gh api -X PATCH "repos/$repo" --input "$ROOT/settings/repo.json"
+  run gh api -X PUT "repos/$repo/vulnerability-alerts"
+
+  # Secret scanning is free on public repos only.
+  if [ "$private" = false ]; then
+    run gh api -X PATCH "repos/$repo" --input "$ROOT/settings/public-security.json"
+  fi
+
+  # Update the ruleset if it is already there, so reruns are safe.
+  id=""
+  if [ "$mode" = apply ] || [ "$dry" = 0 ]; then
+    id="$(gh api "repos/$repo/rulesets?includes_parents=false" \
+      --jq '.[] | select(.name == "default-branch") | .id')"
+  fi
+  if [ -n "$id" ]; then
+    run gh api -X PUT "repos/$repo/rulesets/$id" --input "$ROOT/settings/ruleset.json"
+  else
+    run gh api -X POST "repos/$repo/rulesets" --input "$ROOT/settings/ruleset.json"
+  fi
+}
+
+create_repo() {
+  local name="$1" private=true url
+  [ "$visibility" = public ] && private=false
+
+  [ ! -e "$name" ] || die "./$name already exists here"
+  git config user.name >/dev/null && git config user.email >/dev/null ||
+    die "set git user.name and user.email first"
+  if gh api "repos/$OWNER/$name" >/dev/null 2>&1; then
+    die "$OWNER/$name already exists; use --apply"
+  fi
+
+  if [ "$(gh config get git_protocol -h github.com 2>/dev/null)" = ssh ]; then
+    url="git@github.com:$OWNER/$name.git"
+  else
+    url="https://github.com/$OWNER/$name.git"
+  fi
+
+  echo "Creating $visibility repo $OWNER/$name in ./$name"
+  run gh repo create "$OWNER/$name" "--$visibility"
+  run git init -b main "$name"
+  run cp -R "$ROOT/starter/." "$name/"
+  if [ "$dry" = 0 ]; then
+    printf '# %s\n' "$name" > "$name/README.md"
+  fi
+  run git -C "$name" add -A
+  run git -C "$name" commit -m "chore: initial commit"
+  run git -C "$name" remote add origin "$url"
+  run git -C "$name" push -u origin main
+
+  # Rules go on last so they do not block the first push.
+  apply_settings "$name" "$private"
+}
+
+if [ "$mode" = create ]; then
+  [ ${#names[@]} -eq 1 ] || die "create one repo at a time"
+  create_repo "${names[0]}"
+else
+  [ "$visibility" = private ] || die "--public only applies when creating a repo"
+  for name in "${names[@]}"; do
+    apply_settings "$name" ""
+  done
+fi
+echo "Done"

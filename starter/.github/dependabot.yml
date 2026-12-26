@@ -1,0 +1,7 @@
+# Add an entry for each package ecosystem the project uses (npm, pip, docker, ...).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
