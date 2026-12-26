@@ -73,7 +73,7 @@ Commit, push, open a PR, then squash merge it.
 | Branch rules | `settings/ruleset.json` |
 | Public-repo security | `settings/public-security.json` |
 | Files every new repo starts with | `starter/` |
-| PR and issue templates | the public `.github` repo |
+| PR and issue templates | `starter/.github/` |
 
 After changing a setting, run `./test.sh`, merge your PR, pull, and run
 `new-repo --apply <name>` on any existing repo you want to bring up to date.

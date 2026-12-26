@@ -46,7 +46,7 @@ reset
 "$root/new-repo" demo >/dev/null
 logged "repo create tester/demo --private" || fail "repo not created private"
 files="$(git -C "$tmp/remote.git" ls-tree -r --name-only main | tr '\n' ' ')"
-[ "$files" = ".github/dependabot.yml .gitignore README.md " ] || fail "pushed files: $files"
+[ "$files" = ".github/ISSUE_TEMPLATE/bug_report.md .github/ISSUE_TEMPLATE/feature_request.md .github/PULL_REQUEST_TEMPLATE.md .github/dependabot.yml .gitignore README.md " ] || fail "pushed files: $files"
 logged "-X POST repos/tester/demo/rulesets" || fail "ruleset not created"
 ! logged "public-security" || fail "secret scanning set on a private repo"
 
